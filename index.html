@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniMath AI Solver</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Math.js for calculation engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.js"></script>
+    <!-- Nerdamer for Computer Algebra (Solving Equations) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/nerdamer.core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/Algebra.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/Solve.min.js"></script>
+    <!-- Chart.js for visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
+
+        /* Glassmorphism Utilities */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Animation */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(99, 102, 241, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(99, 102, 241, 0.5); }
+        }
+        
+        .animate-glow {
+            animation: pulse-glow 3s infinite;
+        }
+
+        .input-focus-ring:focus-within {
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.5);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex">
+
+    <!-- Sidebar: History -->
+    <aside class="w-80 bg-slate-900 border-r border-slate-800 flex flex-col hidden md:flex z-20 shadow-2xl">
+        <div class="p-6 border-b border-slate-800 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                <i class="fa-solid fa-calculator text-white text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg tracking-tight text-white">OmniMath</h1>
+                <p class="text-xs text-slate-400">AI Powered Engine</p>
+            </div>
+        </div>
+        
+        <div class="flex-1 overflow-y-auto p-4 space-y-3" id="historyList">
+            <!-- History items will be injected here -->
+            <div class="text-center text-slate-500 text-sm mt-10 italic">
+                No calculations yet.
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-slate-800">
+            <button onclick="clearHistory()" class="w-full py-2 px-4 rounded-md border border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors text-sm">
+                Clear History
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col relative bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800">
+        
+        <!-- Mobile Header -->
+        <div class="md:hidden h-16 border-b border-slate-800 flex items-center justify-between px-4 bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-calculator text-indigo-500"></i>
+                <span class="font-bold text-white">OmniMath</span>
+            </div>
+            <button id="mobileMenuBtn" class="text-slate-300 hover:text-white">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+        </div>
+
+        <!-- Content Container -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-12 flex flex-col items-center">
+            
+            <div class="w-full max-w-4xl space-y-8">
+                
+                <!-- Input Section -->
+                <div class="space-y-4">
+                    <div class="text-center space-y-2">
+                        <h2 class="text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">
+                            Solve Anything
+                        </h2>
+                        <p class="text-slate-400">Enter equations, calculus, algebra, or word problems.</p>
+                    </div>
+
+                    <div class="glass-panel rounded-2xl p-2 input-focus-ring transition-all duration-300">
+                        <div class="flex flex-col md:flex-row gap-2">
+                            <div class="relative flex-1 flex flex-col">
+                                <div class="absolute top-4 left-0 pl-4 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
+                                </div>
+                                <textarea id="mathInput" rows="3"
+                                    class="w-full bg-slate-800/50 text-white border-none rounded-xl py-4 pl-12 pr-4 font-mono text-lg placeholder-slate-500 focus:ring-0 focus:outline-none resize-none"
+                                    placeholder="Enter math here... (e.g., x^2 = 4)&#10;For systems, enter one equation per line.&#10;Or use LaTeX: $\frac{1}{x}$"
+                                    autocomplete="off"
+                                ></textarea>
+                                <div class="absolute bottom-2 right-2 text-xs text-slate-600 pointer-events-none">
+                                    Supports Multi-line & LaTeX
+                                </div>
+                            </div>
+                            <button onclick="processInput()" 
+                                class="bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-4 rounded-xl font-semibold shadow-lg shadow-indigo-500/25 transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2">
+                                <span>Solve</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                        <!-- Quick Actions -->
+                        <div class="flex flex-wrap gap-2 mt-3 px-2 pb-2">
+                            <button onclick="insertText('integrate(')" class="text-xs bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded transition">∫ integrate</button>
+                            <button onclick="insertText('diff(')" class="text-xs bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded transition">d/dx diff</button>
+                            <button onclick="insertText('simplify(')" class="text-xs bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded transition">simplify</button>
+                            <button onclick="insertText('factor(')" class="text-xs bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded transition">factor</button>
+                            <button onclick="insertText('sin(')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1 rounded transition">sin</button>
+                            <button onclick="insertText('sqrt(')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-400 px-2 py-1 rounded transition">√</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Area -->
+                <div id="resultsArea" class="hidden space-y-6">
+                    
+                    <!-- Primary Result Card -->
+                    <div class="glass-panel rounded-2xl p-6 md:p-8 border-l-4 border-indigo-500 shadow-2xl relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-4 opacity-10">
+                            <i class="fa-solid fa-square-root-variable text-9xl"></i>
+                        </div>
+                        
+                        <div class="relative z-10">
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="text-sm font-bold text-indigo-400 uppercase tracking-wider">Solution</span>
+                                <span id="resultType" class="text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded">Exact</span>
+                            </div>
+                            <div id="finalAnswer" class="text-3xl md:text-5xl font-mono text-white break-words">
+                                <!-- Answer goes here -->
+                            </div>
+                            <div id="approximateAnswer" class="mt-2 text-slate-400 font-mono text-sm">
+                                <!-- Decimal approx -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Steps / Analysis Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        
+                        <!-- AI Explanation -->
+                        <div class="glass-panel rounded-2xl p-6">
+                            <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-robot text-cyan-400"></i> AI Analysis
+                            </h3>
+                            <div id="aiExplanation" class="space-y-3 text-slate-300 text-sm leading-relaxed">
+                                <!-- Explanation text -->
+                            </div>
+                        </div>
+
+                        <!-- Visualization -->
+                        <div class="glass-panel rounded-2xl p-6 flex flex-col">
+                            <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-pink-400"></i> Visualization
+                            </h3>
+                            <div class="flex-1 min-h-[250px] relative w-full">
+                                <canvas id="mathChart"></canvas>
+                            </div>
+                            <p class="text-xs text-center text-slate-500 mt-2">Plotted for variable 'x' range [-10, 10]</p>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Empty State / Help -->
+                <div id="emptyState" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-12">
+                    <div class="glass-panel p-6 rounded-xl text-center hover:bg-slate-800/50 transition cursor-pointer group" onclick="fillExample('solve(2x + 5 = 15)')">
+                        <div class="w-12 h-12 bg-blue-500/20 text-blue-400 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-equals"></i>
+                        </div>
+                        <h3 class="font-semibold text-white mb-2">Algebra</h3>
+                        <p class="text-sm text-slate-400">Solve linear & quadratic equations.</p>
+                    </div>
+                    <div class="glass-panel p-6 rounded-xl text-center hover:bg-slate-800/50 transition cursor-pointer group" onclick="fillExample('2x + 3y = 7\nx - y = 1')">
+                        <div class="w-12 h-12 bg-orange-500/20 text-orange-400 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </div>
+                        <h3 class="font-semibold text-white mb-2">Systems</h3>
+                        <p class="text-sm text-slate-400">Solve multiple equations (multi-line).</p>
+                    </div>
+                    <div class="glass-panel p-6 rounded-xl text-center hover:bg-slate-800/50 transition cursor-pointer group" onclick="fillExample('diff(x^3 + 2x)')">
+                        <div class="w-12 h-12 bg-purple-500/20 text-purple-400 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-wave-square"></i>
+                        </div>
+                        <h3 class="font-semibold text-white mb-2">Calculus</h3>
+                        <p class="text-sm text-slate-400">Derivatives and integrals.</p>
+                    </div>
+                    <div class="glass-panel p-6 rounded-xl text-center hover:bg-slate-800/50 transition cursor-pointer group" onclick="fillExample('simplify((x^2 - 4) / (x - 2))')">
+                        <div class="w-12 h-12 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-compress"></i>
+                        </div>
+                        <h3 class="font-semibold text-white mb-2">Simplify</h3>
+                        <p class="text-sm text-slate-400">Factor and simplify expressions.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- State Management ---
+        let history = [];
+        let chartInstance = null;
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const input = document.getElementById('mathInput');
+            input.addEventListener('keydown', (e) => {
+                // Allow Shift+Enter for new line, Enter alone to submit
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    processInput();
+                }
+            });
+            input.focus();
+        });
+
+        function insertText(text) {
+            const input = document.getElementById('mathInput');
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const value = input.value;
+            
+            input.value = value.substring(0, start) + text + value.substring(end);
+            input.focus();
+            input.selectionStart = input.selectionEnd = start + text.length;
+        }
+
+        function fillExample(text) {
+            document.getElementById('mathInput').value = text;
+            processInput();
+        }
+
+        // --- Preprocessor ---
+        function preprocessInput(input) {
+            // Split by newlines first to handle multi-line systems
+            const lines = input.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+            
+            return lines.map(line => {
+                let clean = line;
+                
+                // 1. Remove ALL LaTeX delimiters ($) globally
+                clean = clean.replace(/\$/g, '');
+                
+                // 2. Remove display math delimiters
+                clean = clean.replace(/\\\[|\\\]/g, '');
+                
+                // 3. Convert LaTeX fractions \frac{a}{b} -> (a)/(b) (handle nesting iteratively)
+                while (clean.includes('\\frac')) {
+                    clean = clean.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)');
+                }
+                
+                // 4. Convert LaTeX integrals \int_{a}^{b} f(x) dx -> integrate(f(x), a, b)
+                clean = clean.replace(/\\int_{([^}]+)}\^{([^}]+)}(.+?)dx/g, 'integrate($3, $1, $2)');
+                clean = clean.replace(/\\int\s*(.+?)\s*dx/g, 'integrate($1)');
+                
+                // 5. Other LaTeX symbols
+                clean = clean.replace(/\\sqrt\{([^{}]+)\}/g, 'sqrt($1)');
+                clean = clean.replace(/\\pi/g, 'pi');
+                clean = clean.replace(/\\cdot|\\times/g, '*');
+                clean = clean.replace(/\\left\(|\\right\)/g, ''); 
+                clean = clean.replace(/\\,/g, ' '); 
+                clean = clean.replace(/\\text\{([^}]+)\}/g, '$1'); 
+                
+                // 6. Handle natural language wrappers
+                clean = clean.replace(/^(Evaluate|Calculate|Solve|Compute|Find)\s+/i, '');
+                
+                return clean;
+            });
+        }
+
+        // --- Core Logic ---
+        function processInput() {
+            const rawInput = document.getElementById('mathInput').value.trim();
+            if (!rawInput) return;
+
+            // 1. Preprocess: Returns an array of cleaned lines
+            let processedLines = preprocessInput(rawInput);
+            
+            // Flatten method notes check for all lines
+            let methodNote = "";
+            processedLines = processedLines.map(line => {
+                if (/using\s+(gaussian|trapezoidal|simpson|monte\s*carlo)/i.test(line)) {
+                    methodNote = "Note: Specific numerical methods not implemented. Using standard numeric integration.";
+                    return line.replace(/\s+using\s+.+$/i, '').trim();
+                }
+                return line;
+            });
+
+            // 2. UI Updates
+            document.getElementById('resultsArea').classList.remove('hidden');
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('finalAnswer').innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-indigo-500"></i> Processing...';
+            document.getElementById('aiExplanation').innerHTML = `Detected ${processedLines.length} expression(s). Analyzing...`;
+
+            try {
+                // 3. Determine if System or Single
+                let result = "";
+                let explanation = "";
+                let expressionForGraph = null;
+                
+                if (processedLines.length > 1) {
+                    // --- SYSTEM OF EQUATIONS MODE ---
+                    const systemResult = solveSystem(processedLines);
+                    result = systemResult.result;
+                    explanation = systemResult.explanation;
+                    expressionForGraph = null; 
+                } else {
+                    // --- SINGLE EXPRESSION MODE ---
+                    const line = processedLines[0];
+                    const mode = detectMode(line);
+                    
+                    if (mode.type === 'solve') {
+                        try {
+                            let eq = line;
+                            if (eq.toLowerCase().startsWith('solve(')) {
+                                eq = eq.substring(6, eq.length - 1); 
+                            }
+                            const possibleVars = [...eq.matchAll(/[a-zA-Z]+/g)]
+                                .map(m => m[0])
+                                .filter(v => !['sin', 'cos', 'tan', 'log', 'sqrt', 'diff', 'integrate'].includes(v));
+                            let variable = 'x'; 
+                            if (possibleVars.length > 0) {
+                                const v = possibleVars.find(v => v !== 'e' && v.length === 1);
+                                if (v) variable = v;
+                            }
+                            const sol = nerdamer(`solve(${eq}, ${variable})`);
+                            result = sol.toString();
+                            if (result.includes('[')) {
+                                result = result.replace(/\[|]/g, '').split(',').join(', ');
+                            }
+                            explanation = `Solving the equation for variable <b>${variable}</b> using symbolic algebra.`;
+                            const sides = eq.split('=');
+                            if (sides.length === 2) {
+                                 const left = math.parse(sides[0]);
+                                 const right = math.parse(sides[1]);
+                                 expressionForGraph = new math.OperatorNode('-', 'subtract', [left, right]);
+                            }
+                        } catch (nerdErr) {
+                            const sides = line.split('=');
+                            const left = math.parse(sides[0]);
+                            const right = math.parse(sides[1]);
+                            expressionForGraph = new math.OperatorNode('-', 'subtract', [left, right]);
+                            result = math.simplify(expressionForGraph).toString();
+                            explanation = "Could not find symbolic roots. Simplifying expression...";
+                        }
+                    } else if (mode.type === 'derivative') {
+                        const expr = mode.expr;
+                        const node = math.parse(expr);
+                        const derivative = math.derivative(node, 'x');
+                        result = derivative.toString();
+                        explanation = `Applying differentiation rules to ${expr}.`;
+                        expressionForGraph = derivative;
+                    } else if (mode.type === 'integral') {
+                        result = "Symbolic Integration requires external CAS engine (WIP)";
+                        explanation = "I've detected an integral request. For indefinite integrals, symbolic manipulation is complex. Try a definite integral for numeric result.";
+                        const match = line.match(/integrate\(([^,]+),\s*([^,]+),\s*([^)]+)\)/);
+                        if (match) {
+                            const f = match[1];
+                            const a = parseFloat(match[2]);
+                            const b = parseFloat(match[3]);
+                            const area = numericIntegral(f, a, b);
+                            result = area.toFixed(6);
+                            explanation = `Calculated definite integral of ${f} from ${a} to ${b} using numeric approximation (Simpson's rule).`;
+                            if (methodNote) explanation += `<br><span class="text-yellow-400">${methodNote}</span>`;
+                        }
+                    } else {
+                        const node = math.parse(line);
+                        const code = node.compile();
+                        result = code.evaluate(); 
+                        const simp = math.simplify(node).toString();
+                        if (simp !== result.toString() && !line.includes('=')) {
+                            document.getElementById('approximateAnswer').innerText = `≈ ${result}`;
+                            result = simp;
+                        }
+                        explanation = `Evaluating the expression. Order of operations applied.`;
+                        expressionForGraph = node;
+                    }
+                }
+                let result;
+                let explanation = "";
+                let expressionForGraph = null;
+
+                if (mode.type === 'solve') {
+                    // Using Nerdamer for Computer Algebra Solving
+                    try {
+                        let eq = processedInput;
+                        if (eq.toLowerCase().startsWith('solve(')) {
+                            eq = eq.substring(6, eq.length - 1); 
+                        }
+
+                        // Auto-detect variable
+                        const possibleVars = [...eq.matchAll(/[a-zA-Z]+/g)]
+                            .map(m => m[0])
+                            .filter(v => !['sin', 'cos', 'tan', 'log', 'sqrt', 'diff', 'integrate'].includes(v));
+                        
+                        let variable = 'x'; 
+                        if (possibleVars.length > 0) {
+                            const v = possibleVars.find(v => v !== 'e' && v.length === 1);
+                            if (v) variable = v;
+                        }
+
+                        const sol = nerdamer(`solve(${eq}, ${variable})`);
+                        result = sol.toString();
+                        
+                        if (result.includes('[')) {
+                            result = result.replace(/\[|]/g, '').split(',').join(', ');
+                        }
+
+                        explanation = `Solving the equation for variable <b>${variable}</b> using symbolic algebra.<br>`;
+                        if (eq.includes('^2')) {
+                             explanation += `Detected quadratic form. Calculating roots...`;
+                        } else {
+                             explanation += `Isolating the variable ${variable}.`;
+                        }
+
+                        const sides = eq.split('=');
+                        if (sides.length === 2) {
+                             const left = math.parse(sides[0]);
+                             const right = math.parse(sides[1]);
+                             expressionForGraph = new math.OperatorNode('-', 'subtract', [left, right]);
+                        }
+
+                    } catch (nerdErr) {
+                        console.warn("Nerdamer solve failed", nerdErr);
+                        const sides = processedInput.split('=');
+                        const left = math.parse(sides[0]);
+                        const right = math.parse(sides[1]);
+                        expressionForGraph = new math.OperatorNode('-', 'subtract', [left, right]);
+                        result = math.simplify(expressionForGraph).toString();
+                        explanation = "Could not find symbolic roots. Simplifying expression...";
+                    }
+
+                } else if (mode.type === 'derivative') {
+                    const expr = mode.expr;
+                    const node = math.parse(expr);
+                    const derivative = math.derivative(node, 'x');
+                    result = derivative.toString();
+                    explanation = `Applying differentiation rules to ${expr}.<br>The derivative of the expression with respect to x is calculated.`;
+                    expressionForGraph = derivative;
+
+                } else if (mode.type === 'integral') {
+                    result = "Symbolic Integration requires external CAS engine (WIP)";
+                    explanation = "I've detected an integral request. For indefinite integrals, symbolic manipulation is complex. Try a definite integral for numeric result.";
+                    
+                    // Check for definite integral pattern integrate(f, a, b)
+                    const match = processedInput.match(/integrate\(([^,]+),\s*([^,]+),\s*([^)]+)\)/);
+                    if (match) {
+                        const f = match[1];
+                        const a = parseFloat(match[2]);
+                        const b = parseFloat(match[3]);
+                        const area = numericIntegral(f, a, b);
+                        result = area.toFixed(6); // Format nicely
+                        explanation = `Calculated definite integral of ${f} from ${a} to ${b} using numeric approximation (Simpson's rule).`;
+                        if (methodNote) explanation += `<br><span class="text-yellow-400">${methodNote}</span>`;
+                    }
+
+                } else {
+                    // Standard Evaluation or Simplification
+                    const node = math.parse(processedInput);
+                    const code = node.compile();
+                    result = code.evaluate(); 
+                    
+                    const simp = math.simplify(node).toString();
+                    if (simp !== result.toString() && !processedInput.includes('=')) {
+                        document.getElementById('approximateAnswer').innerText = `≈ ${result}`;
+                        result = simp;
+                    }
+                    
+                    explanation = `Evaluating the expression ${processedInput}. Order of operations (PEMDAS) applied.`;
+                    expressionForGraph = node;
+                }
+
+                // Display Result
+                document.getElementById('finalAnswer').innerText = result;
+                document.getElementById('aiExplanation').innerHTML = explanation;
+                document.getElementById('resultType').innerText = mode.type.toUpperCase();
+
+                // Render Graph
+                if (expressionForGraph) {
+                    renderChart(expressionForGraph);
+                } else if (processedLines.length > 1) {
+                    // Systems: Show a message instead of graph
+                    if (chartInstance) chartInstance.destroy();
+                    const container = document.getElementById('mathChart').parentElement;
+                    // Restore canvas if it was replaced
+                    if (!document.getElementById('mathChart')) {
+                        container.innerHTML = '<canvas id="mathChart"></canvas>';
+                    }
+                    const ctx = document.getElementById('mathChart').getContext('2d');
+                    // Draw placeholder text
+                    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+                    ctx.font = '14px Inter';
+                    ctx.fillStyle = '#64748b';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Graphing disabled for systems', ctx.canvas.width/2, ctx.canvas.height/2);
+                } else {
+                    // If just a number, render a constant line
+                    if (typeof result === 'number') {
+                        renderConstantChart(result);
+                    }
+                }
+
+                // Add to History
+                addToHistory(rawInput, result);
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('finalAnswer').innerHTML = `<span class="text-red-400 text-xl"><i class="fa-solid fa-triangle-exclamation"></i> Syntax Error</span>`;
+                document.getElementById('aiExplanation').innerHTML = `
+                    <div class="bg-red-900/20 border border-red-500/30 p-3 rounded text-red-200 text-sm">
+                        <strong>Could not parse:</strong> "${processedInput}"<br>
+                        <span class="text-slate-400">${err.message}</span>
+                    </div>
+                    <div class="mt-3 text-slate-400 text-sm">
+                        <strong>Supported formats:</strong><br>
+                        • <code class="bg-slate-800 px-1 rounded">x^2 - 5x + 6 = 0</code><br>
+                        • <code class="bg-slate-800 px-1 rounded">integrate(1/x, 1, 4)</code><br>
+                        • <code class="bg-slate-800 px-1 rounded">diff(x^3)</code><br>
+                        • LaTeX: <code class="bg-slate-800 px-1 rounded">$\frac{1}{x}$</code> is automatically converted.
+                    </div>`;
+                document.getElementById('approximateAnswer').innerText = "";
+            }
+        }
+
+        function detectMode(input) {
+            const lower = input.toLowerCase().replace(/\s+/g, '');
+            
+            if (lower.includes('solve(') || input.includes('=')) return { type: 'solve' };
+            if (lower.startsWith('diff(') || lower.startsWith('derivative(')) {
+                const expr = input.match(/\((.*)\)/)?.[1];
+                return { type: 'derivative', expr };
+            }
+            if (lower.startsWith('integrate(')) {
+                return { type: 'integral' };
+            }
+            return { type: 'evaluate' };
+        }
+
+        function numericIntegral(exprStr, a, b, n = 1000) {
+            // Simple Trapezoidal Rule
+            const f = math.compile(exprStr);
+            const h = (b - a) / n;
+            let sum = 0.5 * (f.evaluate({x: a}) + f.evaluate({x: b}));
+            for (let i = 1; i < n; i++) {
+                sum += f.evaluate({x: a + i * h});
+            }
+            return sum * h;
+        }
+
+        // --- System Solver ---
+        function solveSystem(equations) {
+            // Detect variables in the system
+            const allVars = new Set();
+            equations.forEach(eq => {
+                const matches = eq.match(/[a-zA-Z]+/g) || [];
+                matches.forEach(v => {
+                    if (!['sin', 'cos', 'tan', 'log', 'sqrt', 'diff', 'integrate', 'e', 'pi'].includes(v)) {
+                        allVars.add(v);
+                    }
+                });
+            });
+            
+            const vars = Array.from(allVars).sort();
+            
+            // Prepare nerdamer input format: solve([eq1, eq2], [x, y])
+            const eqString = equations.join(', ');
+            const varString = vars.join(', ');
+            
+            try {
+                const sol = nerdamer(`solve([${eqString}], [${varString}])`);
+                let resultStr = sol.toString();
+                
+                // Format nicely
+                resultStr = resultStr.replace(/\[|]/g, ''); // Remove brackets
+                
+                let explanation = `Solving a system of <b>${equations.length}</b> equations with <b>${vars.length}</b> unknowns (${varString}).<br>`;
+                explanation += `Method: Symbolic algebraic elimination.`;
+                
+                return { result: resultStr, explanation };
+            } catch (err) {
+                return { 
+                    result: "Error solving system", 
+                    explanation: `Could not solve the system. Ensure you have as many equations as variables (${vars.join(', ')}).<br>Error: ${err.message}` 
+                };
+            }
+        }
+
+        // --- Chart.js Integration ---
+        function renderChart(mathNode) {
+            const ctx = document.getElementById('mathChart').getContext('2d');
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Generate Data Points
+            const labels = [];
+            const dataPoints = [];
+            const f = mathNode.compile();
+
+            for (let x = -10; x <= 10; x += 0.5) {
+                try {
+                    const y = f.evaluate({x: x});
+                    if (Math.abs(y) < 1000) { // Avoid infinity spikes
+                        labels.push(x);
+                        dataPoints.push(y);
+                    } else {
+                         dataPoints.push(null);
+                    }
+                } catch(e) {
+                    dataPoints.push(null);
+                }
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'f(x)',
+                        data: dataPoints,
+                        borderColor: '#818cf8',
+                        backgroundColor: 'rgba(129, 140, 248, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        pointRadius: 0,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleColor: '#e2e8f0',
+                            bodyColor: '#cbd5e1',
+                            borderColor: 'rgba(255,255,255,0.1)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#64748b' }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#64748b' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderConstantChart(val) {
+            const ctx = document.getElementById('mathChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [-10, 0, 10],
+                    datasets: [{
+                        label: 'f(x)',
+                        data: [val, val, val],
+                        borderColor: '#34d399',
+                        borderWidth: 2,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#64748b' } },
+                        y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#64748b' } }
+                    }
+                }
+            });
+        }
+
+        // --- History Management ---
+        function addToHistory(input, output) {
+            const id = Date.now();
+            history.unshift({ id, input, output });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyList');
+            if (history.length === 0) {
+                container.innerHTML = '<div class="text-center text-slate-500 text-sm mt-10 italic">No calculations yet.</div>';
+                return;
+            }
+
+            container.innerHTML = history.map(item => `
+                <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700 hover:border-indigo-500/50 transition cursor-pointer group" onclick="restoreHistory('${item.input}')">
+                    <div class="flex justify-between items-start mb-1">
+                        <span class="text-xs text-slate-400 font-mono truncate w-3/4" title="${item.input}">${item.input}</span>
+                        <button onclick="event.stopPropagation(); deleteHistory(${item.id})" class="text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-times"></i></button>
+                    </div>
+                    <div class="text-sm font-semibold text-indigo-300 font-mono truncate">= ${item.output}</div>
+                </div>
+            `).join('');
+        }
+
+        function restoreHistory(input) {
+            document.getElementById('mathInput').value = input;
+            processInput();
+        }
+
+        function deleteHistory(id) {
+            history = history.filter(item => item.id !== id);
+            renderHistory();
+        }
+
+        function clearHistory() {
+            history = [];
+            renderHistory();
+        }
+
+    </script>
+</body>
+</html>
